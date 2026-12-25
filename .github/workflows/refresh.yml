@@ -1,0 +1,136 @@
+name: Refresh Ember build
+
+# Builds the gxt-native Ember package from a ref of lifeart/ember.js (the
+# branch of emberjs/ember.js#21340), takes the starter app out of it, attaches
+# the tarball to a release, installs from that release, builds and tests the
+# app, and commits the result.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit of lifeart/ember.js to build
+        required: true
+        default: glimmer-next-fresh
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Check out Ember
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: lifeart/ember.js
+          ref: ${{ inputs.ref }}
+          path: .ember
+          persist-credentials: false
+      - uses: pnpm/action-setup@91ab88e2619ed1f46221f0ba42d1492c02baf788 # v6.0.6
+        with:
+          package_json_file: .ember/package.json
+          run_install: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Build the Ember package
+        working-directory: .ember
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          pnpm build:types
+          node scripts/build-gxt-native-package.mjs --pack "$RUNNER_TEMP/package"
+      - name: Take the starter app out of the package
+        run: |
+          set -euo pipefail
+          tgz="$(ls "$RUNNER_TEMP"/package/ember-source-gxt-native-*.tgz)"
+          sha="$(git -C .ember rev-parse HEAD)"
+          tag="ember-${sha:0:10}"
+          {
+            echo "TGZ=$tgz"
+            echo "EMBER_SHA=$sha"
+            echo "TAG=$tag"
+          } >> "$GITHUB_ENV"
+          rm -rf .ember app tests index.html vite.config.mjs package.json package-lock.json
+          tar -xzf "$tgz" --strip-components=2 package/starter
+          test -f package.json
+          test -f app/app.js
+      - name: Attach the tarball to a release
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$TGZ" --clobber
+          else
+            gh release create "$TAG" "$TGZ" \
+              --target "$GITHUB_SHA" \
+              --title "Ember gxt-native build of ${EMBER_SHA:0:10}" \
+              --notes "The package ember-source-gxt-native built from lifeart/ember.js@$EMBER_SHA (emberjs/ember.js#21340)."
+            echo "CREATED_RELEASE=1" >> "$GITHUB_ENV"
+          fi
+      - name: Point the app at the release
+        run: |
+          set -euo pipefail
+          node --input-type=module -e '
+            import { readFileSync, writeFileSync } from "node:fs";
+            import { basename } from "node:path";
+            import { execFileSync } from "node:child_process";
+            const { TGZ, TAG, EMBER_SHA, GITHUB_REPOSITORY, REF } = process.env;
+            const url = `https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${basename(TGZ)}`;
+            const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+            if (!pkg.dependencies?.["ember-source"]) throw new Error("the starter does not list ember-source");
+            pkg.name = "ember-gxt-native-starter";
+            pkg.dependencies["ember-source"] = url;
+            writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+            const inside = JSON.parse(
+              execFileSync("tar", ["-xzOf", TGZ, "package/package.json"], { encoding: "utf8" })
+            );
+            writeFileSync(
+              "ember-build.json",
+              JSON.stringify(
+                {
+                  repository: "lifeart/ember.js",
+                  ref: REF,
+                  commit: EMBER_SHA,
+                  package: `${inside.name}@${inside.version}`,
+                  gxt: inside.dependencies["@lifeart/gxt"],
+                  tarball: url,
+                },
+                null,
+                2
+              ) + "\n"
+            );
+          '
+          cat ember-build.json
+        env:
+          REF: ${{ inputs.ref }}
+      - name: Install from the release, build and test
+        run: |
+          set -euo pipefail
+          npm install
+          npm run build
+          npx playwright install --with-deps chromium
+          npm test
+      - name: Commit
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing changed"
+            exit 0
+          fi
+          git commit -m "Ember gxt-native build of lifeart/ember.js@${EMBER_SHA:0:10}"
+          git push
+      - name: Remove the release of a failed run
+        if: ${{ failure() && env.CREATED_RELEASE == '1' }}
+        run: gh release delete "$TAG" --cleanup-tag --yes
