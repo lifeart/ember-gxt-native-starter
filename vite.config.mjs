@@ -22,13 +22,10 @@ const macroPlugins = () => ({
 });
 
 export default defineConfig({
-  // Babel (below) compiles the app's .js and .ts files, as in an Embroider
-  // app: Vite's own esbuild transform would lower decorators its own way.
-  esbuild: false,
-  // esbuild is also Vite's default minifier: without it, name another one.
-  build: { minify: 'terser' },
   plugins: [
-    // Resolves Ember into the package and compiles .gjs / .gts files.
+    // Resolves Ember into the package, compiles .gjs / .gts files, and turns
+    // off Vite's own transform of TypeScript: Babel (below) compiles the
+    // app's .js and .ts files.
     emberGxtNative(),
     // The app's own files: TypeScript syntax and decorators (`@tracked`,
     // `@service`) in .js / .ts, and the macros in those and in compiled

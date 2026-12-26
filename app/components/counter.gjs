@@ -14,6 +14,7 @@ export default class Counter extends Component {
 
   <template>
     <p data-test-count>Count: {{this.count}}</p>
+    <p data-test-total>Total: {{this.clicks.total}}</p>
     <button type="button" data-test-increment {{on "click" this.increment}}>+1</button>
   </template>
 }

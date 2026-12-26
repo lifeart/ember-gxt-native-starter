@@ -13,6 +13,7 @@ module('Counter', function (hooks) {
     await click('[data-test-increment]');
 
     assert.strictEqual(this.element.querySelector('[data-test-count]').textContent, 'Count: 1');
+    assert.strictEqual(this.element.querySelector('[data-test-total]').textContent, 'Total: 1');
     assert.strictEqual(this.owner.lookup('service:clicks').total, 1);
   });
 });
