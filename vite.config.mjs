@@ -10,8 +10,8 @@ const ADDONS = emberAddons();
 
 // The Babel plugins that evaluate those macros (`macroCondition`,
 // `isDevelopingApp`, `dependencySatisfies`, …), as a Babel preset: Babel asks
-// for them when it compiles the first file. By then Vite has set NODE_ENV
-// for the mode of the build, which is what the macros go by.
+// for them when it compiles the first file. By then NODE_ENV says whether
+// the build is for development, which is what the macros go by.
 /** @type {ReturnType<typeof buildMacros>['babelMacros'] | undefined} */
 let macros;
 const macroPlugins = () => ({
