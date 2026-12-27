@@ -1,8 +1,8 @@
 {
   "repository": "lifeart/ember.js",
   "ref": "glimmer-next-fresh",
-  "commit": "fa32341b75c456bba2e481150f3f0724b37f53d8",
+  "commit": "af1387a0fe0b467c136d7f42c695c7c152568d7d",
   "package": "ember-source-gxt-native@7.7.0-alpha.1",
-  "gxt": "0.0.95",
-  "tarball": "https://github.com/lifeart/ember-gxt-native-starter/releases/download/ember-fa32341b75/ember-source-gxt-native-7.7.0-alpha.1.tgz"
+  "gxt": "0.0.96",
+  "tarball": "https://github.com/lifeart/ember-gxt-native-starter/releases/download/ember-af1387a0fe/ember-source-gxt-native-7.7.0-alpha.1.tgz"
 }
