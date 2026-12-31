@@ -1,0 +1,102 @@
+name: Pages
+
+# The demo at https://lifeart.github.io/ember-gxt-native-starter/: builds the
+# app for the path of the site, deploys it to GitHub Pages and checks the
+# deployed page in a browser.
+#
+# Runs on a push to main, and after a run of `Refresh Ember build`: that
+# workflow pushes its commit with the token of its run, and such a push starts
+# no workflow. On another branch (run by hand) it builds and stops there: the
+# `github-pages` environment takes deployments from main only.
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: [Refresh Ember build]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      ${{ github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - run: npm ci
+      - name: Build for the path of the site
+        run: |
+          set -euo pipefail
+          npx vite build --config vite.pages.config.mjs --base "$BASE_PATH/"
+          # The scripts of the page are under the path of the site.
+          grep -q "src=\"$BASE_PATH/assets/" dist/index.html
+          # No file has the path of a route: GitHub Pages answers such a URL
+          # with 404.html, which starts the app as index.html does.
+          cp dist/index.html dist/404.html
+          # The commit of this build, for the check of the deployed page.
+          printf '{"commit":"%s"}\n' "$GITHUB_SHA" > dist/deploy.json
+          ls -lR dist
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  check:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Check the deployed page
+        run: node scripts/check-pages.mjs "$PAGE_URL" "$GITHUB_SHA"
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.page_url }}

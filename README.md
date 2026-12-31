@@ -4,6 +4,8 @@ A small Ember app that renders with [`@lifeart/gxt`](https://github.com/lifeart/
 
 **Preview.** That build is not released and not covered by Ember's SemVer guarantees. This repository exists so you can try it without building Ember yourself.
 
+**Live demo:** <https://lifeart.github.io/ember-gxt-native-starter/>. The `Pages` workflow builds `main` and deploys it to GitHub Pages on every push and after every run of `Refresh Ember build`, then checks the deployed page in headless Chromium.
+
 ## Run it
 
 You need Node 20.19 or newer.
@@ -36,6 +38,7 @@ npm test
 - `app/`: two routes, a Glimmer component with `@tracked` state (`counter.gjs`), a typed component (`greeting.gts`) and a service written in TypeScript.
 - `tests/`: a rendering test and an application test with `@ember/test-helpers` and `ember-qunit`.
 - `vite.config.mjs`: the `emberGxtNative()` preset from `ember-source/vite`, and Babel for decorators and TypeScript.
+- `vite.pages.config.mjs` and `scripts/check-pages.mjs`: the build of the live demo, which sets the router's `rootURL` to the path of the site, and the check of the deployed page. The app itself does not need them.
 
 The app is the starter that ships inside the Ember package (`starter/` in the tarball). Ember's CI builds, boots and tests it on every push.
 
