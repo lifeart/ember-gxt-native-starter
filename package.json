@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "decorator-transforms": "^2.3.2",
-    "ember-source": "https://github.com/lifeart/ember-gxt-native-starter/releases/download/ember-958d69387f/ember-source-gxt-native-7.7.0-alpha.1.tgz",
+    "ember-source": "https://github.com/lifeart/ember-gxt-native-starter/releases/download/ember-dce58d152e/ember-source-gxt-native-7.7.0-alpha.1.tgz",
     "ember-strict-application-resolver": "^0.2.0"
   },
   "devDependencies": {
